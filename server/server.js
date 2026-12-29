@@ -72,12 +72,39 @@ app.get('/api/health', (_req, res) => {
   res.json({
     success: true,
     service: 'GROWTHPILOT API',
+    environment: env.IS_VERCEL ? 'vercel-serverless' : env.NODE_ENV,
+    dbConfigured: Boolean(process.env.MONGODB_URI),
     storageProvider: env.STORAGE_PROVIDER,
     maxFileSizeMb: env.MAX_FILE_SIZE_MB,
     aiMode: env.OPENAI_API_KEY ? 'openai' : 'grounded-kb',
     timestamp: new Date().toISOString(),
   });
 });
+
+// Ensure MongoDB connection + idempotent default seed on serverless cold starts
+if (env.IS_VERCEL) {
+  let seeded = false;
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/health') return next();
+    if (!process.env.MONGODB_URI) {
+      return res.status(503).json({
+        success: false,
+        message: 'MONGODB_URI is not configured in Vercel Environment Variables yet.',
+      });
+    }
+    try {
+      await connectDB();
+      if (!seeded) {
+        const { seedDefaults } = require('./utils/seedDefaults');
+        await seedDefaults({ silent: true });
+        seeded = true;
+      }
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  });
+}
 
 // Rate limit API routes
 app.use('/api', generalLimiter);
@@ -96,9 +123,9 @@ app.use('/api/search', searchRouter);
 app.use('/api/ai', aiRouter);
 app.use('/api/sessions', sessionRouter);
 
-// Serve built frontend in production if present
+// Serve built frontend in production (outside Vercel static CDN) if present
 const clientDist = path.resolve(__dirname, '..', 'client', 'dist');
-if (env.IS_PROD && fs.existsSync(clientDist)) {
+if (env.IS_PROD && !env.IS_VERCEL && fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get('*', (_req, res) => {
     res.sendFile(path.join(clientDist, 'index.html'));
@@ -108,7 +135,9 @@ if (env.IS_PROD && fs.existsSync(clientDist)) {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-initSocket(server);
+if (!env.IS_VERCEL) {
+  initSocket(server);
+}
 
 async function start() {
   await connectDB();

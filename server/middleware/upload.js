@@ -6,13 +6,22 @@ const env = require('../config/env');
 const { isAllowedExtension } = require('../utils/fileHelpers');
 
 const tempDir = path.join(env.UPLOAD_DIR, '_tmp');
-if (!fs.existsSync(tempDir)) {
-  fs.mkdirSync(tempDir, { recursive: true });
+try {
+  if (!fs.existsSync(tempDir)) {
+    fs.mkdirSync(tempDir, { recursive: true });
+  }
+} catch {
+  // Created lazily inside destination callback if needed
 }
 
 const fileStorage = multer.diskStorage({
   destination(_req, _file, cb) {
-    cb(null, tempDir);
+    try {
+      if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
+      cb(null, tempDir);
+    } catch (err) {
+      cb(err);
+    }
   },
   filename(_req, file, cb) {
     const ext = path.extname(file.originalname).toLowerCase();

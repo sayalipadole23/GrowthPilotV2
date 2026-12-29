@@ -37,6 +37,20 @@ export function SocketProvider({ children }) {
 
     fetchUnread();
 
+    const isLocalHost =
+      typeof window !== 'undefined' &&
+      ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+    // Serverless deployments (e.g. Vercel) don't keep persistent WebSockets open; poll gracefully instead
+    if (!isLocalHost) {
+      setConnected(true);
+      const poll = setInterval(fetchUnread, 25000);
+      return () => {
+        clearInterval(poll);
+        setConnected(false);
+      };
+    }
+
     const socket = io('/', {
       withCredentials: true,
       transports: ['websocket', 'polling'],

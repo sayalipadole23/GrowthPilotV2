@@ -1,4 +1,5 @@
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 const dotenv = require('dotenv');
 
@@ -6,6 +7,7 @@ dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProd = nodeEnv === 'production';
+const isVercel = process.env.VERCEL === '1';
 
 let jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret || jwtSecret.length < 16) {
@@ -59,7 +61,10 @@ const env = {
   TEMP_ONBOARD_PASSWORD: process.env.TEMP_ONBOARD_PASSWORD || '',
   STORAGE_PROVIDER: activeStorageProvider,
   MAX_FILE_SIZE_MB: Math.max(1, Number(process.env.MAX_FILE_SIZE_MB) || 500),
-  UPLOAD_DIR: path.resolve(__dirname, '..', process.env.UPLOAD_DIR || './uploads'),
+  IS_VERCEL: isVercel,
+  UPLOAD_DIR: isVercel
+    ? path.join(os.tmpdir(), 'growthpilot-uploads')
+    : path.resolve(__dirname, '..', process.env.UPLOAD_DIR || './uploads'),
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || '',
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || '',

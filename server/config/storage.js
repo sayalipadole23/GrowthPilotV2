@@ -7,13 +7,18 @@ const { v4: uuidv4 } = require('uuid');
 const env = require('./env');
 
 // Ensure local upload directories exist (kept outside static public serving)
-if (!fs.existsSync(env.UPLOAD_DIR)) {
-  fs.mkdirSync(env.UPLOAD_DIR, { recursive: true });
+try {
+  if (!fs.existsSync(env.UPLOAD_DIR)) {
+    fs.mkdirSync(env.UPLOAD_DIR, { recursive: true });
+  }
+  const avatarDirInit = path.join(env.UPLOAD_DIR, 'avatars');
+  if (!fs.existsSync(avatarDirInit)) {
+    fs.mkdirSync(avatarDirInit, { recursive: true });
+  }
+} catch (err) {
+  console.warn('[STORAGE] Could not pre-create upload dir:', err.message);
 }
 const avatarDir = path.join(env.UPLOAD_DIR, 'avatars');
-if (!fs.existsSync(avatarDir)) {
-  fs.mkdirSync(avatarDir, { recursive: true });
-}
 
 if (env.STORAGE_PROVIDER === 'cloudinary') {
   cloudinary.config({
